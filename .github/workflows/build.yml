@@ -38,7 +38,9 @@ jobs:
       - name: Compiler l'APK
         run: |
           set -e
-          unzip -q ./*.zip -d projet
+          ZIP="$(ls ./*.zip | sort -V | tail -1)"
+          echo "Zip utilise : $ZIP"
+          unzip -q "$ZIP" -d projet
           cd "$(dirname "$(find projet -name pubspec.yaml | head -1)")"
           flutter create --org cd.bongelo --project-name bobangi_transfert --platforms=android /tmp/base
           cp -r /tmp/base/android ./android
@@ -54,6 +56,11 @@ jobs:
           for f in glob.glob('android/app/build.gradle*'):
               t = open(f, encoding='utf-8').read().replace('flutter.minSdkVersion', '26')
               open(f, 'w', encoding='utf-8').write(t)
+          ma = glob.glob('android/app/src/main/**/MainActivity.kt', recursive=True)[0]
+          pkg = [l for l in open(ma, encoding='utf-8') if l.startswith('package ')][0].strip()
+          kt = open('android_patch/MainActivity.kt', encoding='utf-8').read()
+          kt = re.sub(r'^package .*$', pkg, kt, count=1, flags=re.M)
+          open(ma, 'w', encoding='utf-8').write(kt)
           try:
               from PIL import Image
               im = Image.open('assets/logo.jpg').convert('RGB')
