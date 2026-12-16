@@ -42,16 +42,28 @@ jobs:
           cd "$(dirname "$(find projet -name pubspec.yaml | head -1)")"
           flutter create --org cd.bongelo --project-name bobangi_transfert --platforms=android /tmp/base
           cp -r /tmp/base/android ./android
+          pip install --break-system-packages -q pillow || true
           python3 - <<'PY'
-          import glob
+          import glob, re
           p = 'android/app/src/main/AndroidManifest.xml'
           s = open(p, encoding='utf-8').read()
+          s = re.sub(r'android:label="[^"]*"', 'android:label="BOBANGI Transfert"', s, count=1)
           perms = ''.join(l for l in open('android_patch/AndroidManifest_permissions.xml', encoding='utf-8') if l.lstrip().startswith('<uses-permission'))
           s = s.replace('<application', perms + '<application', 1)
           open(p, 'w', encoding='utf-8').write(s)
           for f in glob.glob('android/app/build.gradle*'):
               t = open(f, encoding='utf-8').read().replace('flutter.minSdkVersion', '26')
               open(f, 'w', encoding='utf-8').write(t)
+          try:
+              from PIL import Image
+              im = Image.open('assets/logo.jpg').convert('RGB')
+              w, h = im.size
+              m = int(w * 0.04)
+              im = im.crop((m, m, w - m, h - m))
+              for d, px in {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}.items():
+                  im.resize((px, px), Image.LANCZOS).save('android/app/src/main/res/mipmap-%s/ic_launcher.png' % d)
+          except Exception as e:
+              print('Icone non remplacee:', e)
           PY
           flutter pub get
           flutter build apk --release
